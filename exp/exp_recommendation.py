@@ -3,7 +3,7 @@
 Evaluation protocol (--valid_portion):
   > 0  (default 0.1) a random share of the training sessions is held out. Each epoch is scored on it, the epoch with
        the best --select_metric is kept (checkpoint.pth), and the test set is scored once with that checkpoint.
-  = 0  the protocol of the original notebook (old/main.ipynb): no validation set, the test set is scored every epoch and
+  = 0  the protocol of the original notebook (code/main.ipynb, removed in the restructuring; see the git history): no validation set, the test set is scored every epoch and
        the best value of each metric is reported, possibly from different epochs. The test set then also picks the
        epoch, so the numbers are optimistic; use it only to compare with the notebook's saved result.
 

@@ -5,7 +5,6 @@
 ![SR-GNN 기반 POI 추천 모델](https://github.com/user-attachments/assets/d9f654bb-c63e-4d2d-81bc-2c0bc426bdc3)
 
 - 데이터 설명: [data/README.md](data/README.md)
-- 원래 노트북: [old/main.ipynb](old/main.ipynb)
 
 ## 목차
 
@@ -40,7 +39,6 @@ SRGNN_POI_Recommendation/
 ├── models/                 srgnn.py(SR-GNN 모델)
 ├── exp/                    exp_recommendation.py(학습·검증·시험 루프)
 ├── utils/                  인자 정의(args.py), 설정 읽기(setup.py), 지표(metrics.py)
-├── old/                    보관함(정리 전 노트북)
 └── results/                실행 결과(git에 올리지 않음)
 ```
 
@@ -77,7 +75,7 @@ python -B run.py --epochs 1 --max_batches 5 --output_dir /tmp/srgnn_smoke
 
 지표는 Recall@20(정답 POI가 상위 20개 안에 든 비율)과 MRR@20(정답 순위의 역수 평균, 20위 밖은 0)이며 백분율로 적습니다.
 
-원래 노트북은 검증 셋 없이 매 epoch 시험 셋을 평가하고, 지표마다 가장 좋았던 epoch의 값을 보고했습니다(저장된 결과 Recall@20 55.45는 25번째, MRR@20 21.06은 11번째 epoch). 시험 셋으로 epoch를 고르기 때문에 실제보다 좋게 나옵니다. 지금 코드의 기본값은 학습 세션의 10%를 검증 셋으로 떼어 그 Recall@20으로 epoch를 고르고, 시험 셋은 그 epoch의 가중치로 한 번만 평가합니다. `--valid_portion 0`이면 노트북 방식으로 돕니다.
+정리 전 노트북(`code/main.ipynb`, git 기록에 남아 있음)은 검증 셋 없이 매 epoch 시험 셋을 평가하고, 지표마다 가장 좋았던 epoch의 값을 보고했습니다(저장된 결과 Recall@20 55.45는 25번째, MRR@20 21.06은 11번째 epoch). 시험 셋으로 epoch를 고르기 때문에 실제보다 좋게 나옵니다. 지금 코드의 기본값은 학습 세션의 10%를 검증 셋으로 떼어 그 Recall@20으로 epoch를 고르고, 시험 셋은 그 epoch의 가중치로 한 번만 평가합니다. `--valid_portion 0`이면 노트북 방식으로 돕니다.
 
 CPU에서 돌린 결과(seed 0–2)입니다.
 
