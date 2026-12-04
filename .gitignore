@@ -1,0 +1,15 @@
+# 실행 결과 (run.py --output_dir 기본값)
+results/
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# 환경·편집기
+.venv/
+venv/
+.env
+.vscode/
+.idea/
+.DS_Store

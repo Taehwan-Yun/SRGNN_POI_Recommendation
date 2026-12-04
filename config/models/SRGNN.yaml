@@ -1,0 +1,5 @@
+# SR-GNN sizes (models/srgnn.py), the values of the original notebook (code/main.ipynb, removed in the restructuring; see the git history).
+hyperparameter:
+  hidden_size: 80
+  step: 1
+  nonhybrid: true

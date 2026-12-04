@@ -1,0 +1,18 @@
+# Settings of run.py (utils/setup.py reads it). Precedence: command line > config/models/<model>.yaml > this file >
+# code defaults (utils/args.py). --config none = the code defaults only.
+# The training values are those of the original notebook (code/main.ipynb, removed in the restructuring; see the git history).
+Experiment:
+  data_dir: data
+  valid_portion: 0.1      # 0 = the notebook protocol (best test value per metric, no validation set)
+  seed: 0
+  batch_size: 16
+  epochs: 30
+  patience: 10
+  lr: 0.001
+  lr_dc: 0.1
+  lr_dc_step: 3
+  l2: 1.0e-5
+  topk: 20
+  select_metric: recall
+  output_dir: results
+  exp_name: basic
