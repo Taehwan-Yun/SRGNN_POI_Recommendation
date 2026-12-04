@@ -33,7 +33,11 @@ class GNN(nn.Module):
         self.b_oah = nn.Parameter(torch.Tensor(self.hidden_size))
         self.linear_edge_in = nn.Linear(self.hidden_size, self.hidden_size, bias=True)
         self.linear_edge_out = nn.Linear(self.hidden_size, self.hidden_size, bias=True)
-        self.linear_edge_f = nn.Linear(self.hidden_size, self.hidden_size, bias=True)   # unused; kept as in the reference
+        # Never used in forward (as in the reference code), so it keeps its initial values. Kept on purpose: every layer
+        # draws from the torch RNG when it is built, before reset_parameters() redraws all weights, so removing it would
+        # change the initial weights of every seed: a seed would no longer give the reference code's initial weights, and
+        # every result in README (including which seeds stall) would move.
+        self.linear_edge_f = nn.Linear(self.hidden_size, self.hidden_size, bias=True)
 
     def cell(self, A, hidden):
         n = A.shape[1]
@@ -58,14 +62,15 @@ class GNN(nn.Module):
 class SRGNN(nn.Module):
     """Item embedding -> gated GNN over the session graph -> attention readout -> a score for every item.
 
-    n_node   number of item ids including the padding id 0 (max item id + 1)
-    nonhybrid  True = session embedding from the attention readout only; False = readout concatenated with the last
-               item's embedding (the "hybrid" embedding of the paper)
+    n_node     number of item ids including the padding id 0 (max item id + 1)
+    nonhybrid  True = session embedding from the attention readout only; False = the readout concatenated with the GNN
+               output at the session's last position (ht) and projected by linear_transform (the "hybrid" embedding of
+               the paper)
+    The defaults are the original notebook's sizes, as in utils/args.py.
     """
 
-    def __init__(self, n_node, hidden_size=100, step=1, nonhybrid=False):
+    def __init__(self, n_node, hidden_size=80, step=1, nonhybrid=True):
         super().__init__()
-        self.n_node = n_node
         self.hidden_size = hidden_size
         self.nonhybrid = nonhybrid
         self.embedding = nn.Embedding(n_node, hidden_size)

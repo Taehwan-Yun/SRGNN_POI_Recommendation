@@ -1,6 +1,8 @@
 # Settings of run.py (utils/setup.py reads it). Precedence: command line > config/models/<model>.yaml > this file >
 # code defaults (utils/args.py). --config none = the code defaults only.
-# The training values are those of the original notebook (code/main.ipynb, removed in the restructuring; see the git history).
+# These are the code defaults, the training values of the original notebook (code/main.ipynb, removed in the
+# restructuring; see the git history), so a run is the same with or without this file. Change a value here to change it
+# for every run.
 Experiment:
   data_dir: data
   valid_portion: 0.1      # 0 = the notebook protocol (best test value per metric, no validation set)

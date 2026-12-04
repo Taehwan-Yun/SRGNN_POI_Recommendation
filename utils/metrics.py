@@ -16,7 +16,7 @@ def topk_hits(scores, targets, k):
 
 
 def summarize(ranks, k):
-    """[N] ranks from topk_hits -> {recall@k, mrr@k} in percent"""
-    ranks = ranks.float()
+    """[N] ranks from topk_hits -> {recall@k, mrr@k} in percent (float64, so recall is exactly hits / N)"""
+    ranks = ranks.double()
     rr = torch.where(ranks > 0, 1.0 / ranks.clamp(min=1), torch.zeros_like(ranks))
-    return {f"recall@{k}": 100.0 * (ranks > 0).float().mean().item(), f"mrr@{k}": 100.0 * rr.mean().item()}
+    return {f"recall@{k}": 100.0 * (ranks > 0).double().mean().item(), f"mrr@{k}": 100.0 * rr.mean().item()}

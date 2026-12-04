@@ -1,7 +1,8 @@
 # SRGNN POI 추천 실행 환경: Python 3.10 이상
-# 아래 버전으로 run.py 전체 학습(CPU)을 돌려 확인했습니다. GPU를 쓰려면 PyTorch 설치 안내(https://pytorch.org)에서
-# 자기 CUDA 버전에 맞는 torch 휠을 먼저 설치한 뒤 이 파일을 설치합니다.
+# README 결과표(experiments.sh, CPU)는 Python 3.13, torch 2.15.0, numpy 2.5.5, PyYAML 6.0.4로 만들었고,
+# Python 3.11(numpy 2.4.6)에서도 같은 값이 나오는 것을 확인했습니다. 아래는 최소 버전입니다.
+# GPU를 쓰려면 PyTorch 설치 안내(https://pytorch.org)에서 자기 CUDA 버전에 맞는 torch 휠을 먼저 설치한 뒤 이 파일을 설치합니다.
 #   pip install -r requirements.txt
-torch>=2.0              # 확인한 버전 2.15.0
-numpy>=1.24             # 확인한 버전 2.5.3
-PyYAML>=6.0             # config/*.yaml 읽기(utils/setup.py), 확인한 버전 6.0.3
+torch>=2.0
+numpy>=1.24
+PyYAML>=6.0             # config/*.yaml 읽기(utils/setup.py)
