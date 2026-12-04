@@ -28,12 +28,17 @@ def count_nodes(*splits):
 
 
 def split_validation(split, valid_portion, seed=0):
-    """random (train, valid) split of a (sessions, targets) split; valid_portion 0 -> (split, None)"""
-    if valid_portion <= 0:
+    """random (train, valid) split of a (sessions, targets) split, drawn from its own RandomState(seed);
+    valid_portion 0 -> (split, None)"""
+    if valid_portion == 0:
         return split, None
     sessions, targets = split
+    assert 0 < valid_portion < 1, f"--valid_portion {valid_portion}: give a share in (0, 1), e.g. 0.1, or 0 (notebook protocol)"
     idx = np.random.RandomState(seed).permutation(len(sessions))
     n_train = int(np.round(len(sessions) * (1.0 - valid_portion)))
+    assert 0 < n_train < len(sessions), (
+        f"--valid_portion {valid_portion}: give a share in (0, 1), e.g. 0.1, that leaves sessions for both training and "
+        f"validation ({len(sessions)} sessions)")
     pick = lambda ids: ([sessions[i] for i in ids], [targets[i] for i in ids])   # noqa: E731
     return pick(idx[:n_train]), pick(idx[n_train:])
 
@@ -41,24 +46,23 @@ def split_validation(split, valid_portion, seed=0):
 class SessionData:
     """Sessions padded to a common length, served in batches of session graphs.
 
-    batches(batch_size, rng) gives index arrays (shuffled with rng when shuffle=True); batch(idx) builds the model
-    inputs of those sessions (models/srgnn.py docstring), all as tensors on `device`.
+    batches(batch_size, rng) gives index arrays (in order, or shuffled with rng when one is given); batch(idx) builds the
+    model inputs of those sessions (models/srgnn.py docstring), all as tensors on `device`.
     """
 
-    def __init__(self, split, shuffle=False):
+    def __init__(self, split):
         sessions, targets = split
         lens = [len(s) for s in sessions]
-        self.len_max = max(lens)
-        self.inputs = np.asarray([s + [0] * (self.len_max - n) for s, n in zip(sessions, lens)])
-        self.mask = np.asarray([[1] * n + [0] * (self.len_max - n) for n in lens])
+        len_max = max(lens)
+        self.inputs = np.asarray([s + [0] * (len_max - n) for s, n in zip(sessions, lens)])
+        self.mask = np.asarray([[1] * n + [0] * (len_max - n) for n in lens])
         self.targets = np.asarray(targets)
-        self.shuffle = shuffle
 
     def __len__(self):
         return len(self.targets)
 
     def batches(self, batch_size, rng=None):
-        order = (rng or np.random).permutation(len(self)) if self.shuffle else np.arange(len(self))
+        order = rng.permutation(len(self)) if rng is not None else np.arange(len(self))
         return [order[i:i + batch_size] for i in range(0, len(self), batch_size)]
 
     def batch(self, idx, device="cpu"):

@@ -1,9 +1,10 @@
 """Settings of one run before it starts: command line > config/models/<model>.yaml > config/config.yaml > code
-defaults (utils/args.py).
+defaults (utils/args.py). Both files hold the code defaults (the original notebook's settings), so a run is the same with
+or without them; they are the place to change a setting for every run.
 
 config/config.yaml (--config; none = the code defaults only)
   Experiment          options taken from here when they are not on the command line (argparse names)
-config/models/<model>.yaml
+<config folder>/models/<model>.yaml (skipped when absent)
   hyperparameter      model sizes (hidden_size, step, nonhybrid), also argparse names
 """
 import argparse
@@ -21,9 +22,10 @@ def _load(path):
 
 
 def _cli_keys(parser, argv):
-    """dest names of the options given on the command line (any form argparse accepts)"""
+    """dest names of the options given on the command line (any form argparse accepts: --k v, --k=v, a unique prefix)"""
     from utils.args import build_parser
     p = build_parser()
+    assert [a.dest for a in p._actions] == [a.dest for a in parser._actions], "_cli_keys needs the parser of utils/args.py"
     for a in p._actions:
         a.default = argparse.SUPPRESS
     given, _ = p.parse_known_args(argv)
@@ -52,6 +54,7 @@ def prepare_args(parser, argv=None):
     path = args.config if os.path.isabs(args.config) else os.path.join(ROOT, args.config)
     given = _cli_keys(parser, argv)
     cfg = _load(path)
+    assert "Experiment" in cfg, f"{path}: no Experiment section (a settings file like config/config.yaml)"
     model_path = os.path.join(os.path.dirname(path), "models", f"{args.model}.yaml")
     layers = [(path, cfg.get("Experiment") or {})]
     if os.path.exists(model_path):
