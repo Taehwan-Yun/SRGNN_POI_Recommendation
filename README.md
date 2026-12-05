@@ -11,8 +11,9 @@
 1. [환경 설치](#환경-설치)
 2. [디렉토리 구조](#디렉토리-구조)
 3. [실행 방법](#실행-방법)
-4. [평가 방식과 결과](#평가-방식과-결과)
-5. [참고문헌](#참고문헌)
+4. [성능 비교](#성능-비교)
+5. [평가 방식과 결과](#평가-방식과-결과)
+6. [참고문헌](#참고문헌)
 
 ## 환경 설치
 
@@ -34,14 +35,14 @@ SRGNN_POI_Recommendation/
 ├── README.md
 ├── requirements.txt
 ├── run.py                  실행 진입점(한 번의 학습·평가)
-├── experiments.sh          README 결과표(30런)를 다시 만드는 스크립트
-├── lr_sweep.sh             기본 학습률을 고른 탐색(960런)을 다시 돌리는 스크립트
-├── config/                 config.yaml(학습 설정), models/SRGNN.yaml(모델 크기)
+├── experiments.sh          README 성능 비교표·결과표(50런)를 다시 만드는 스크립트
+├── lr_sweep.sh             기본 학습률을 고른 탐색(960런)을 다시 돌리는 스크립트(MODEL=GRU4Rec이면 GRU4Rec)
+├── config/                 config.yaml(학습 설정), models/<모델>.yaml(모델별 설정: SRGNN, GRU4Rec, ItemKNN)
 ├── data/                   dataset.py(데이터 읽기·검증 분할·세션 그래프), train.pkl, test.pkl, all_train_seq.pkl
-├── models/                 srgnn.py(SR-GNN 모델)
+├── models/                 srgnn.py(SR-GNN 모델), 비교 모델 gru4rec.py(GRU4Rec), itemknn.py(Item-KNN)
 ├── exp/                    exp_recommendation.py(학습·검증·시험 루프)
 ├── utils/                  인자 정의(args.py), 설정 읽기(setup.py), 지표(metrics.py), 결과 파일·seed 요약(results.py)
-├── tables/                 lr_sweep.py(학습률 탐색 결과표 만들기), lr_sweep.csv(그 결과)
+├── tables/                 lr_sweep.py(학습률 탐색 결과표 만들기), lr_sweep.csv(그 결과), lr_sweep_GRU4Rec.csv(GRU4Rec)
 └── results/                실행 결과(git에 올리지 않음)
 ```
 
@@ -54,7 +55,7 @@ python -B run.py [인자 ...]
 ```
 
 - 모든 인자와 설명: `python -B run.py --help`, 자주 쓰는 인자는 아래 [인자 설명](#인자-설명)에 있습니다.
-- 값의 우선순위는 **명령줄 인자 > 모델 설정(`config/models/SRGNN.yaml`) > 기본 설정(`config/config.yaml`) > 코드 기본값(`utils/args.py`)** 순입니다. 두 설정 파일에는 코드 기본값과 같은 값이 들어 있습니다. 학습·모델 설정은 원래 노트북의 값(batch 16, hidden 80, epoch 30, L2 1e-5, patience 10, nonhybrid)이고, 학습률만 검증 셋으로 다시 골랐습니다(lr 0.007에서 시작해 epoch 3, 6, 9, …마다 0.5배. 노트북은 0.001에서 시작해 0.1배, [학습률 설정](#학습률-설정) 참고). 그래서 설정 파일이 있든 없든(`--config none`) 결과가 같고, 설정 파일은 모든 실행에 쓸 값을 한곳에서 바꿀 때 고칩니다.
+- 값의 우선순위는 **명령줄 인자 > 모델 설정(`config/models/<모델>.yaml`) > 기본 설정(`config/config.yaml`) > 코드 기본값(`utils/args.py`)** 순입니다. 두 설정 파일에는 코드 기본값과 같은 값이 들어 있습니다. 학습·모델 설정은 원래 노트북의 값(batch 16, hidden 80, epoch 30, L2 1e-5, patience 10, nonhybrid)이고, 학습률만 검증 셋으로 다시 골랐습니다(lr 0.007에서 시작해 epoch 3, 6, 9, …마다 0.5배. 노트북은 0.001에서 시작해 0.1배, [학습률 설정](#학습률-설정) 참고). 그래서 설정 파일이 있든 없든(`--config none`) 결과가 같고, 설정 파일은 모든 실행에 쓸 값을 한곳에서 바꿀 때 고칩니다. 비교 모델의 설정은 `config/models/GRU4Rec.yaml`, `config/models/ItemKNN.yaml`에 있습니다(GRU4Rec의 학습률은 이 파일의 값을 씁니다).
 - 결과는 `<output_dir>/<exp_name>/<model>/run_<seed>/`에 생깁니다.
   - `config.json`: 쓰인 모든 인자와 데이터 크기
   - `training.csv`: epoch별 학습률, 학습 손실(배치 평균), 검증(또는 시험) 지표
@@ -70,9 +71,10 @@ python -B run.py [인자 ...]
 python -B run.py
 # → results/basic/SRGNN/run_0/
 
-# 2) README 결과표 다시 만들기(seed 0–9 × 설정 3개, CPU에서 6분 안팎)
+# 2) README 성능 비교표·결과표 다시 만들기(seed 0–9 × SRGNN 설정 3개와 비교 모델 2개, CPU에서 8분 안팎)
 bash experiments.sh
-# → results/main/valid/summary.csv, results/main/notebook_lr/summary.csv, results/main/notebook_protocol/summary.csv
+# → results/main/valid/summary.csv(SRGNN, GRU4Rec, ItemKNN), results/main/notebook_lr/summary.csv,
+#   results/main/notebook_protocol/summary.csv
 #   중간에 멈췄으면 같은 명령으로 이어서 돌립니다. 끝난 런은 'metrics.json exists' 메시지만 내고 건너뜁니다.
 #   처음부터 다시: OUT=results/main2 bash experiments.sh, seed 일부만: SEEDS="0 1 2" bash experiments.sh
 
@@ -88,29 +90,56 @@ python -B run.py --epochs 2 --max_batches 5 --output_dir /tmp/srgnn_smoke
 # 6) 기본 학습률을 고른 탐색 다시 돌리기(96개 설정 × seed 10개, CPU 4코어에서 1시간 15분 안팎)
 bash lr_sweep.sh
 # → results/lr_sweep/<설정>/summary.csv, tables/lr_sweep.csv(설정별 표, 검증 Recall@20 평균 순)
+#   GRU4Rec의 학습률 탐색: MODEL=GRU4Rec bash lr_sweep.sh → tables/lr_sweep_GRU4Rec.csv
+
+# 7) 비교 모델(설정은 config/models/GRU4Rec.yaml, ItemKNN.yaml)
+python -B run.py --model GRU4Rec
+python -B run.py --model ItemKNN
 ```
 
 ### 인자 설명
 
 | 인자 | 설명 | 기본값 |
 |---|---|---|
+| `--model` | 모델: `SRGNN`, 비교 모델 `GRU4Rec`, `ItemKNN` | SRGNN |
 | `--valid_portion` | 검증용으로 떼는 학습 세션 비율(0과 1 사이). `0`이면 노트북 방식 | 0.1 |
-| `--select_metric` | epoch를 고르는 지표(`recall` 또는 `mrr`) | recall |
+| `--select_metric` | epoch를 고르는 지표(`recall`, `mrr`, `ndcg`, 가장 큰 `--topk`에서) | recall |
 | `--seed` | 초기 가중치·배치 순서·검증 분할의 seed | 0 |
 | `--epochs`, `--patience` | 최대 epoch 수, 나아지지 않으면 멈출 때까지의 epoch 수 | 30, 10 |
 | `--lr`, `--lr_dc`, `--lr_dc_step`, `--l2` | 학습률, 감쇠 배율, 감쇠 간격(epoch), L2 가중치 감쇠. epoch e(1부터)의 학습률은 `lr × lr_dc^(e // lr_dc_step)` | 0.007, 0.5, 3, 1e-5 |
 | `--batch_size` | 배치 크기 | 16 |
 | `--hidden_size`, `--step` | 임베딩 크기, GNN 메시지 전달 횟수 | 80, 1 |
 | `--hybrid` | 논문의 hybrid 세션 임베딩(attention 요약에 마지막 위치의 벡터를 이어 붙임). 없으면 nonhybrid(attention 요약만) | nonhybrid |
-| `--topk` | Recall@K, MRR@K의 K | 20 |
+| `--topk` | Recall@K, MRR@K, NDCG@K의 K(여러 개) | 5 10 20 |
+| `--num_layers`, `--dropout` | GRU4Rec의 GRU 층 수, 임베딩 dropout | 1, 0 |
+| `--knn_lambda`, `--knn_alpha` | Item-KNN 유사도의 축소 항, 정규화 지수(0.5 = 코사인) | 50, 0.5 |
 | `--output_dir`, `--exp_name` | 결과 폴더 `<output_dir>/<exp_name>/` | results, basic |
 | `--cpu`, `--gpu N` | CPU로만 실행, N번 GPU로 실행(없으면 GPU가 있을 때 GPU) | |
 | `--max_batches N` | 빠른 동작 확인용: epoch마다 배치 N개만 사용 | |
 | `--config` | 설정 파일(`none`이면 코드 기본값만) | config/config.yaml |
 
+## 성능 비교
+
+세 모델을 같은 평가 방식(학습 세션의 10%로 epoch를 고르고 시험 셋 514개로 한 번 평가, [평가 방식과 결과](#평가-방식과-결과))으로 seed 0–9씩 돌린 시험 셋 결과의 평균 ± 표준편차(%)입니다(`bash experiments.sh`의 `results/main/valid/summary.csv`). 굵은 글씨가 가장 높은 값입니다.
+
+| 지표 | SR-GNN | GRU4Rec | Item-KNN |
+|---|---|---|---|
+| Recall@5 | **38.97 ± 5.47** | 35.56 ± 1.14 | 37.14 ± 0.68 |
+| Recall@10 | **51.71 ± 7.56** | 48.91 ± 0.67 | 45.45 ± 0.76 |
+| Recall@20 | **63.33 ± 8.98** | 61.25 ± 1.33 | 51.36 ± 0.48 |
+| MRR@5 | 22.43 ± 2.66 | 22.40 ± 0.83 | **23.07 ± 0.70** |
+| MRR@10 | 24.12 ± 2.91 | 24.17 ± 0.74 | **24.18 ± 0.68** |
+| MRR@20 | 24.94 ± 3.00 | **25.04 ± 0.76** | 24.59 ± 0.67 |
+| NDCG@5 | 26.53 ± 3.34 | 25.66 ± 0.86 | **26.57 ± 0.64** |
+| NDCG@10 | **30.64 ± 3.98** | 29.97 ± 0.62 | 29.27 ± 0.62 |
+| NDCG@20 | **33.59 ± 4.32** | 33.10 ± 0.72 | 30.76 ± 0.57 |
+
+- 비교 모델: **GRU4Rec**(`models/gru4rec.py`)은 방문 순서를 GRU로 읽는 RNN 모델이고, **Item-KNN**(`models/itemknn.py`)은 학습 없이 마지막으로 방문한 POI와 같은 방문 기록에 자주 함께 나온 POI를 추천합니다. GRU4Rec의 학습률은 SR-GNN과 같은 후보 96개에서 같은 기준(검증 Recall@20)으로 골랐습니다(`tables/lr_sweep_GRU4Rec.csv`).
+- Recall은 SR-GNN이 가장 높고, 정답을 얼마나 위에 놓는지 보는 MRR과 NDCG@5는 세 모델의 차이가 1점 안쪽입니다. SR-GNN의 표준편차가 큰 것은 seed 9가 낮아서(Recall@20 38.33, [결과표](#결과표))이며, 이를 빼면 Recall@20 / MRR@20은 66.10 / 25.82입니다.
+
 ## 평가 방식과 결과
 
-지표는 Recall@20(정답 POI가 상위 20개 안에 든 비율)과 MRR@20(정답 순위의 역수 평균, 20위 밖은 0)이며 백분율로 적습니다.
+지표는 Recall@K(정답 POI가 상위 K개 안에 든 비율), MRR@K(정답 순위의 역수 평균, K위 밖은 0), NDCG@K(정답 순위 r에 1/log2(r+1)을 주는 평균, K위 밖은 0)이고 K는 5, 10, 20이며, 백분율로 적습니다. 세션 추천에서 가장 흔히 쓰는 지표와 K입니다. 아래 학습률 표와 결과표는 Recall@20 / MRR@20만 적었고, 나머지는 각 실험의 `summary.csv`에 있습니다.
 
 - **기본값(검증 셋으로 epoch 선택)**: 학습 세션의 10%(158개)를 검증 셋으로 떼어 그 Recall@20으로 epoch를 고르고(같은 값이면 앞 epoch), 시험 셋(514개)은 그 epoch의 가중치로 한 번만 평가합니다.
 - **노트북 방식(`--valid_portion 0`)**: 정리 전 노트북(`code/main.ipynb`)처럼 검증 셋 없이 매 epoch 시험 셋을 평가하고, 지표마다 가장 좋았던 epoch의 값을 보고합니다. 시험 셋으로 epoch를 고르므로 원칙적으로 낙관적인 값입니다. 노트북은 지금 git 기록에만 있습니다([0f1dda0의 code/main.ipynb](https://github.com/Taehwan-Yun/SRGNN_POI_Recommendation/blob/0f1dda0/code/main.ipynb), 또는 `git show 0f1dda0:code/main.ipynb > main.ipynb`). 노트북에 저장된 결과는 Recall@20 55.45, MRR@20 21.06입니다(epoch 번호는 노트북 출력에서 0부터 세어 각각 29와 11, 이 저장소처럼 1부터 세면 30과 12이며, 동점이면 뒤 epoch를 적었습니다). 노트북은 seed를 고정하지 않아 이 값을 그대로 다시 낼 수는 없습니다. 아래 표에서 seed 0의 Recall@20이 55.45로 같은 것은 우연입니다(MRR@20은 다름).
@@ -170,4 +199,5 @@ bash lr_sweep.sh
 ## 참고문헌
 
 - Wu, Shu, et al. "Session-based recommendation with graph neural networks." Proceedings of the AAAI Conference on Artificial Intelligence. Vol. 33. No. 01. 2019.
+- Hidasi, Balázs, et al. "Session-based recommendations with recurrent neural networks." ICLR 2016. (GRU4Rec, Item-KNN)
 - 원 코드: [CRIPAC-DIG/SR-GNN pytorch_code](https://github.com/CRIPAC-DIG/SR-GNN/tree/e21cfa431f74c25ae6e4ae9261deefe11d1cb488/pytorch_code)

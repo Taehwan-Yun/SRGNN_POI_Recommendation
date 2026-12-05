@@ -1,8 +1,8 @@
 # GRU4Rec settings (models/gru4rec.py), comparison model. The other training settings (batch_size, epochs, patience, l2,
 # ...) come from config/config.yaml as for SRGNN.
-# lr, lr_dc, lr_dc_step were chosen on the validation set with the same 50 candidates and rule as SRGNN's learning rate:
-# lr 0.001/0.002/0.003/0.005/0.01 x (lr_dc 0.1/0.3/0.5 x lr_dc_step 3/5/10, or a fixed lr), seeds 0-9, the highest
-# mean validation Recall@20 (57.72; the next best 57.09).
+# lr, lr_dc, lr_dc_step were chosen on the validation set with the same 96 candidates and rule as SRGNN's learning rate
+# (MODEL=GRU4Rec bash lr_sweep.sh; seeds 0-9, the highest mean validation Recall@20): 57.72, the next best 57.53
+# (tables/lr_sweep_GRU4Rec.csv).
 hyperparameter:
   hidden_size: 80
   num_layers: 1

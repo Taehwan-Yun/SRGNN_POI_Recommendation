@@ -5,8 +5,8 @@ Evaluation protocol (--valid_portion):
        the best --select_metric is kept (checkpoint.pth), and the test set is scored once with that checkpoint.
   = 0  the protocol of the original notebook (code/main.ipynb, removed in the restructuring; see the git history): no
        validation set, the test set is scored every epoch and the best value of each metric is reported, possibly from
-       different epochs (ties go to the later epoch), and patience counts the epochs without any best in total, as the
-       notebook did. The test set then also picks the epoch, so the numbers are optimistic in principle; use it only to
+       different epochs (ties go to the later epoch), and patience counts the epochs without any best of Recall@K or MRR@K
+       (the largest K) in total, as the notebook did. The test set then also picks the epoch, so the numbers are optimistic in principle; use it only to
        compare with the notebook, which set no seed (its saved numbers are one unseeded run).
 
 Models (models/__init__.py): SRGNN and GRU4Rec are trained by the loop below. ItemKNN has no weights to train: it is built
@@ -17,7 +17,8 @@ Metrics (utils/metrics.py): Recall@K, MRR@K and NDCG@K for every K of --topk; --
 
 Epochs count from 1. Learning rate: Adam with step decay, lr of epoch e = lr * lr_dc ** (e // lr_dc_step), the schedule
 of the notebook, which stepped the scheduler at the start of every epoch. The defaults (utils/args.py) give 0.007 in epochs
-1-2, then x0.5 from epoch 3, 6, ...; the notebook used 0.001, then x0.1 (--lr 0.001 --lr_dc 0.1).
+1-2, then x0.5 from epoch 3, 6, ...; the notebook used 0.001, then x0.1 (--lr 0.001 --lr_dc 0.1). GRU4Rec has its own
+schedule in config/models/GRU4Rec.yaml.
 
 Run folder <output_dir>/<exp_name>/<model>/run_<seed>/:
   config.json     every argument, plus n_node, the split sizes and the device
