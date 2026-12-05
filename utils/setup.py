@@ -1,6 +1,6 @@
 """Settings of one run before it starts: command line > config/models/<model>.yaml > config/config.yaml > code
-defaults (utils/args.py). Both files hold the code defaults (the original notebook's settings), so a run is the same with
-or without them; they are the place to change a setting for every run.
+defaults (utils/args.py). Both files hold the code defaults (the original notebook's settings with the tuned learning-rate
+schedule), so a run is the same with or without them; they are the place to change a setting for every run.
 
 config/config.yaml (--config; none = the code defaults only)
   Experiment          options taken from here when they are not on the command line (argparse names)

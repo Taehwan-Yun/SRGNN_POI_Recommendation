@@ -16,7 +16,8 @@ and once on the test set; its epoch is 0.
 Metrics (utils/metrics.py): Recall@K, MRR@K and NDCG@K for every K of --topk; --select_metric is taken at the largest K.
 
 Epochs count from 1. Learning rate: Adam with step decay, lr of epoch e = lr * lr_dc ** (e // lr_dc_step), the schedule
-of the notebook, which stepped the scheduler at the start of every epoch (lr 0.001 in epochs 1-2, x0.1 from epoch 3, 6, ...).
+of the notebook, which stepped the scheduler at the start of every epoch. The defaults (utils/args.py) give 0.007 in epochs
+1-2, then x0.5 from epoch 3, 6, ...; the notebook used 0.001, then x0.1 (--lr 0.001 --lr_dc 0.1).
 
 Run folder <output_dir>/<exp_name>/<model>/run_<seed>/:
   config.json     every argument, plus n_node, the split sizes and the device
