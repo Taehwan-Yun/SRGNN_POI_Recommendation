@@ -1,0 +1,10 @@
+# BPR-MF settings (models/bprmf.py), comparison model (collaborative filtering). The other training settings (batch_size,
+# epochs, patience, l2, ...) come from config/config.yaml as for SRGNN.
+# lr, lr_dc, lr_dc_step were chosen on the validation set with the same 96 candidates and rule as SRGNN's learning rate
+# (MODEL=BPRMF bash lr_sweep.sh; seeds 0-9, the highest mean validation Recall@20): a fixed lr 0.003, 60.82, the next
+# best 60.70 (tables/lr_sweep_BPRMF.csv).
+hyperparameter:
+  hidden_size: 80
+  lr: 0.003
+  lr_dc: 1.0
+  lr_dc_step: 3

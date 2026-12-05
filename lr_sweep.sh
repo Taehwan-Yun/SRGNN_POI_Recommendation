@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # 기본 학습률 스케줄(--lr 0.007 --lr_dc 0.5 --lr_dc_step 3)을 고른 탐색을 다시 돌립니다: 96개 설정 × seed 0–9 = 960런.
 # 저장소 루트에서:  bash lr_sweep.sh   (CPU 4코어에서 JOBS=4로 1시간 15분 안팎)
-# 비교 모델 GRU4Rec의 학습률(config/models/GRU4Rec.yaml)도 같은 설정·규칙으로 골랐습니다:  MODEL=GRU4Rec bash lr_sweep.sh
-#   (결과 results/lr_sweep_GRU4Rec/, 표 tables/lr_sweep_GRU4Rec.csv)
+# 비교 모델 GRU4Rec, BPRMF의 학습률(config/models/<모델>.yaml)도 같은 설정·규칙으로 골랐습니다:  MODEL=GRU4Rec bash lr_sweep.sh
+#   (결과 results/lr_sweep_<모델>/, 표 tables/lr_sweep_<모델>.csv)
 # - 학습률 lr의 epoch e(1부터) 값 = lr * lr_dc ** (e // lr_dc_step). 설정마다 실험 폴더 $OUT/<설정 이름>/에 seed 10개.
 #   1단계 lr 0.001–0.01 × (lr_dc 0.1·0.3·0.5 × lr_dc_step 3·5·10, 고정 lr) 50개,
 #   2단계 lr 0.007–0.05 × (lr_dc 0.1·0.3·0.5 × lr_dc_step 3·5, 고정 lr) 35개,
