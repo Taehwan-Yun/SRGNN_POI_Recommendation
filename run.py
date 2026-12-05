@@ -1,14 +1,15 @@
 """SRGNN POI recommendation entry point: train and test ONE run (SR-GNN, or a comparison model with --model).
 
   python -B run.py                                  # the default settings, validation-based epoch choice
-  python -B run.py --valid_portion 0 --lr 0.001 --lr_dc 0.1 --exp_name notebook_protocol   # the old notebook
+  python -B run.py --valid_portion 0 --batch_size 16 --lr 0.001 --lr_dc 0.1 --l2 1e-5 --exp_name notebook_protocol   # the old notebook
   python -B run.py --epochs 2 --max_batches 5 --output_dir /tmp/srgnn_smoke   # quick check
   python -B run.py --model GRU4Rec                  # a comparison model (GRU4Rec, ItemKNN)
 
 All arguments: python -B run.py --help (utils/args.py). Options not given on the command line come from
-config/config.yaml, the model sizes from config/models/<model>.yaml (utils/setup.py). The run writes to
+config/models/<model>.yaml, then config/config.yaml (utils/setup.py). The run writes to
 <output_dir>/<exp_name>/<model>/run_<seed>/ and rebuilds <output_dir>/<exp_name>/summary.csv (exp/exp_recommendation.py).
-experiments.sh runs the 50 runs of the README comparison and results tables, lr_sweep.sh the learning-rate search behind the defaults.
+experiments.sh runs the runs of the README comparison and results tables, lr_sweep.sh and hp_sweep.sh the searches behind
+the settings.
 """
 import argparse
 import os

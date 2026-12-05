@@ -1,6 +1,17 @@
-# SR-GNN sizes (models/srgnn.py): the code defaults, the values of the original notebook (code/main.ipynb, removed in the
-# restructuring; see the git history). nonhybrid false = the paper's hybrid session embedding (also --hybrid).
+# SR-GNN settings (models/srgnn.py). They override config/config.yaml for SRGNN only, so the comparison models keep the
+# shared values there.
+# batch_size, lr, l2 and hidden_size were chosen on the validation set (bash hp_sweep.sh, tables/hp_sweep.csv): about 1,000
+# runs over batch size, learning rate, L2, hidden size, GNN step and hybrid, ranked by the mean validation Recall@20 of
+# seeds 0-9, the top 5 rerun with seeds 10-19; this setting had the highest mean over seeds 0-19 (64.78). Before
+# (config/config.yaml, the original notebook's values with the tuned learning rate of lr_sweep.sh): batch_size 16, lr
+# 0.007, l2 1e-5. step 1 and nonhybrid are the notebook's values and stayed the best (step 2, 3 and --hybrid were worse).
+# lr_dc and lr_dc_step are the shared values of config/config.yaml, written here so that this file holds the whole schedule.
 hyperparameter:
+  batch_size: 64
+  lr: 0.015               # lr of epoch e (from 1) = lr * lr_dc ** (e // lr_dc_step): 0.015 in epochs 1-2, then x0.5
+  lr_dc: 0.5              #   at epochs 3, 6, 9, ...
+  lr_dc_step: 3
+  l2: 1.0e-2
   hidden_size: 80
   step: 1
   nonhybrid: true
