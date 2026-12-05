@@ -1,0 +1,6 @@
+# GRU4Rec sizes (models/gru4rec.py), comparison model. Training settings (lr, batch_size, epochs, ...) come from
+# config/config.yaml as for SRGNN; any of them can be set here for GRU4Rec only.
+hyperparameter:
+  hidden_size: 80
+  num_layers: 1
+  dropout: 0.0

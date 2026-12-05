@@ -5,7 +5,8 @@ or without them; they are the place to change a setting for every run.
 config/config.yaml (--config; none = the code defaults only)
   Experiment          options taken from here when they are not on the command line (argparse names)
 <config folder>/models/<model>.yaml (skipped when absent)
-  hyperparameter      model sizes (hidden_size, step, nonhybrid), also argparse names
+  hyperparameter      model settings (e.g. SRGNN: hidden_size, step, nonhybrid), also argparse names; any option may be
+                      set here, e.g. a learning rate for one model only
 """
 import argparse
 import os
@@ -39,9 +40,17 @@ def _value(parser, key, value, where):
     if isinstance(act, argparse._StoreTrueAction):
         assert isinstance(value, bool), f"{where}: {key} takes true or false"
         return value
+    if act.nargs in ("+", "*"):                     # a list option such as topk: [5, 10, 20] (a single value is allowed)
+        value = list(value) if isinstance(value, (list, tuple)) else [value]
+        assert value or act.nargs == "*", f"{where}: {key} needs at least one value"
+        return [_value_one(act, v, where) for v in value]
+    return _value_one(act, value, where)
+
+
+def _value_one(act, value, where):
     if act.type is not None and value is not None:
         value = act.type(value)
-    assert act.choices is None or value in act.choices, f"{where}: {key} {value} is not one of {list(act.choices)}"
+    assert act.choices is None or value in act.choices, f"{where}: {act.dest} {value} is not one of {list(act.choices)}"
     return value
 
 

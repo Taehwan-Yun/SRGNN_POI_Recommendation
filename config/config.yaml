@@ -14,7 +14,7 @@ Experiment:
   lr_dc: 0.1
   lr_dc_step: 3
   l2: 1.0e-5
-  topk: 20
+  topk: [5, 10, 20]       # cutoffs K of Recall@K / MRR@K / NDCG@K; the largest picks the epoch (select_metric)
   select_metric: recall
   output_dir: results
   exp_name: basic

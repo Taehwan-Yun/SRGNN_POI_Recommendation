@@ -1,4 +1,4 @@
-"""Training, validation and test loop of one SR-GNN run (called by run.py).
+"""Training, validation and test loop of one run of SR-GNN or a comparison model (called by run.py).
 
 Evaluation protocol (--valid_portion):
   > 0  (default 0.1) a random share of the training sessions is held out. Each epoch is scored on it, the epoch with
@@ -9,12 +9,18 @@ Evaluation protocol (--valid_portion):
        notebook did. The test set then also picks the epoch, so the numbers are optimistic in principle; use it only to
        compare with the notebook, which set no seed (its saved numbers are one unseeded run).
 
+Models (models/__init__.py): SRGNN and GRU4Rec are trained by the loop below. ItemKNN has no weights to train: it is built
+from the training split (the same sessions the other models train on), scored once on the validation set (reported only)
+and once on the test set; its epoch is 0.
+
+Metrics (utils/metrics.py): Recall@K, MRR@K and NDCG@K for every K of --topk; --select_metric is taken at the largest K.
+
 Epochs count from 1. Learning rate: Adam with step decay, lr of epoch e = lr * lr_dc ** (e // lr_dc_step), the schedule
 of the notebook, which stepped the scheduler at the start of every epoch (lr 0.001 in epochs 1-2, x0.1 from epoch 3, 6, ...).
 
 Run folder <output_dir>/<exp_name>/<model>/run_<seed>/:
   config.json     every argument, plus n_node, the split sizes and the device
-  training.csv    epoch, lr, train_loss (mean batch loss), the per-epoch metrics, epoch_time_s
+  training.csv    epoch, lr, train_loss (mean batch loss), the per-epoch metrics, epoch_time_s (ItemKNN: one row, epoch 0)
   checkpoint.pth  weights of the chosen epoch (state_dict)
   metrics.json    model, exp_name, seed, protocol, the final metrics and epochs, written last: a folder that holds it is
                   a finished run
@@ -29,8 +35,8 @@ import torch
 from torch import nn
 
 from data.dataset import SessionData, count_nodes, load_split, split_validation
-from models import MODELS
-from utils.metrics import summarize, topk_hits
+from models import INPUTS, build_model
+from utils.metrics import metric_names, summarize, topk_hits
 from utils.results import save_summary, write_json
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -45,16 +51,22 @@ def _limit(batches, max_batches):
     return batches[:max_batches] if max_batches else batches
 
 
+def _scores(model, data, idx, args, device):
+    """(scores [B, n_items], targets [B]) of the sessions idx of data"""
+    keys = INPUTS[args.model]
+    b = data.batch(idx, device, graph="A" in keys)
+    return model(*(b[key] for key in keys)), b["targets"]
+
+
 def train_epoch(model, data, optimizer, args, rng, device):
     """one pass over the shuffled training batches -> mean batch loss"""
     model.train()
     loss_fn = nn.CrossEntropyLoss()
     total, batches = 0.0, _limit(data.batches(args.batch_size, rng), args.max_batches)
     for j, idx in enumerate(batches):
-        b = data.batch(idx, device)
         optimizer.zero_grad()
-        scores = model(b["items"], b["A"], b["alias"], b["mask"])
-        loss = loss_fn(scores, b["targets"] - 1)                     # item id t is score column t - 1
+        scores, targets = _scores(model, data, idx, args, device)
+        loss = loss_fn(scores, targets - 1)                          # item id t is score column t - 1
         loss.backward()
         optimizer.step()
         total += loss.item()
@@ -65,17 +77,22 @@ def train_epoch(model, data, optimizer, args, rng, device):
 
 @torch.no_grad()
 def evaluate(model, data, args, device):
-    """{recall@K, mrr@K} in percent over the batches of data, in order"""
+    """{recall@K, mrr@K, ndcg@K for every K of --topk} in percent over the batches of data, in order"""
     model.eval()
     ranks = []
     for idx in _limit(data.batches(args.batch_size), args.max_batches):
-        b = data.batch(idx, device)
-        scores = model(b["items"], b["A"], b["alias"], b["mask"])
-        ranks.append(topk_hits(scores, b["targets"], args.topk).cpu())
+        scores, targets = _scores(model, data, idx, args, device)
+        ranks.append(topk_hits(scores, targets, max(args.topk)).cpu())
     return summarize(torch.cat(ranks), args.topk)
 
 
+def _fmt(res, k):
+    """the metrics at cutoff k of a result dict, for the log"""
+    return "  ".join(f"{m} {v:.4f}" for m, v in res.items() if m.endswith(f"@{k}"))
+
+
 def run(args):
+    args.topk = sorted(set(args.topk))
     torch.manual_seed(args.seed)
     rng = np.random.RandomState(args.seed)
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -92,20 +109,29 @@ def run(args):
     sizes = dict(n_train=len(train_data), n_valid=len(valid_data) if valid_data else 0, n_test=len(test_data))
     print(f"[{args.model}] device {device}, items {n_node - 1}, sessions {sizes}", flush=True)
 
-    model = MODELS[args.model](n_node, hidden_size=args.hidden_size, step=args.step, nonhybrid=args.nonhybrid).to(device)
-    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr, weight_decay=args.l2)
+    model = build_model(args, n_node, train).to(device)
+    trainable = any(p.requires_grad for p in model.parameters())
+    optimizer = torch.optim.Adam(model.parameters(), lr=args.lr, weight_decay=args.l2) if trainable else None
 
     os.makedirs(outdir, exist_ok=True)
     write_json(os.path.join(outdir, "config.json"), {**vars(args), "n_node": n_node, **sizes, "device": device})
     ckpt = os.path.join(outdir, "checkpoint.pth")
-    k = args.topk
+    k = max(args.topk)
     sel = f"{args.select_metric}@{k}"
     split_name = "valid" if valid_data else "test"
-    best = {f"recall@{k}": -1.0, f"mrr@{k}": -1.0}
+    best = {m: -1.0 for m in metric_names(args.topk)}
     best_epoch = {m: 0 for m in best}
     history, bad, start = [], 0, time.time()
 
-    for epoch in range(1, args.epochs + 1):
+    if not trainable:                                    # ItemKNN: nothing to train, one evaluation, epoch 0
+        res = evaluate(model, valid_data or test_data, args, device)
+        best, best_epoch = dict(res), {m: 0 for m in res}
+        torch.save(model.state_dict(), ckpt)
+        history.append({"epoch": 0, **{f"{split_name}_{m}": v for m, v in res.items()},
+                        "epoch_time_s": time.time() - start})
+        print(f"  no training | {split_name} {_fmt(res, k)}", flush=True)
+
+    for epoch in range(1, args.epochs + 1 if trainable else 1):
         lr = args.lr * args.lr_dc ** (epoch // args.lr_dc_step)
         for g in optimizer.param_groups:
             g["lr"] = lr
@@ -123,18 +149,19 @@ def run(args):
                 bad = 0
             else:
                 bad += 1
-            chosen = f"epoch {best_epoch[sel]}: " + "  ".join(f"{m} {v:.4f}" for m, v in best.items())
+            chosen = f"epoch {best_epoch[sel]}: " + _fmt(best, k)
         else:                                            # notebook protocol: best of each metric on the test set
             improved = False
             for m, v in res.items():
                 if v >= best[m]:
-                    best[m], best_epoch[m], improved = v, epoch, True
+                    best[m], best_epoch[m] = v, epoch
+                    # the notebook tracked Recall@20 and MRR@20 only: the other metrics do not reset the patience
+                    improved |= m in (f"recall@{k}", f"mrr@{k}")
             if best_epoch[sel] == epoch:
                 torch.save(model.state_dict(), ckpt)
             bad += not improved                          # the notebook never reset its counter
-            chosen = "  ".join(f"{m} {best[m]:.4f} (epoch {best_epoch[m]})" for m in best)
-        print(f"  loss {loss:.4f} | {split_name} " + "  ".join(f"{m} {v:.4f}" for m, v in res.items())
-              + f" | best {chosen}", flush=True)
+            chosen = "  ".join(f"{m} {best[m]:.4f} (epoch {best_epoch[m]})" for m in best if m.endswith(f"@{k}"))
+        print(f"  loss {loss:.4f} | {split_name} {_fmt(res, k)} | best {chosen}", flush=True)
         if bad >= args.patience:
             print(f"  {bad} epochs without improvement, stop", flush=True)
             break
@@ -155,7 +182,7 @@ def run(args):
     else:
         metrics.update({f"test_{m}": v for m, v in best.items()})
         metrics.update({f"best_epoch_{m}": e for m, e in best_epoch.items()})
-    metrics.update({"total_epochs": len(history), "elapsed_s": time.time() - start,
+    metrics.update({"total_epochs": sum(h["epoch"] > 0 for h in history), "elapsed_s": time.time() - start,
                     "run_dir": os.path.relpath(outdir, ROOT) if outdir.startswith(ROOT + os.sep) else outdir})
     write_json(os.path.join(outdir, "metrics.json"), metrics)
     print("result: " + "  ".join(f"{m} {v:.4f}" for m, v in metrics.items() if m.startswith("test_"))
