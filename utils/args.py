@@ -1,4 +1,5 @@
-"""Command-line arguments of run.py. The defaults here are the code defaults, the settings of the original notebook;
+"""Command-line arguments of run.py. The defaults here are the code defaults: the settings of the original notebook,
+except the learning-rate schedule (--lr, --lr_dc, --lr_dc_step), which was tuned on the validation set (README, lr_sweep.sh);
 run.py fills the options not given on the command line from config/config.yaml and config/models/<model>.yaml
 (utils/setup.py), which hold the same values, so a run is the same with or without them (--config none)."""
 import argparse
@@ -26,8 +27,10 @@ def build_parser():
                     help="stop after this many epochs in a row without a better validation --select_metric. With "
                          "--valid_portion 0, as in the notebook: after this many epochs in total in which no test metric "
                          "reached its best so far (ties count as reaching it)")
-    ap.add_argument("--lr", type=float, default=0.001, help="initial learning rate (Adam)")
-    ap.add_argument("--lr_dc", type=float, default=0.1, help="learning-rate decay factor")
+    ap.add_argument("--lr", type=float, default=0.007,
+                    help="initial learning rate (Adam). Tuned on the validation set with --lr_dc and --lr_dc_step "
+                         "(lr_sweep.sh); the notebook used 0.001")
+    ap.add_argument("--lr_dc", type=float, default=0.5, help="learning-rate decay factor (the notebook: 0.1)")
     ap.add_argument("--lr_dc_step", type=int, default=3,
                     help="epochs between learning-rate decays: epoch e (counted from 1) uses lr * lr_dc ** (e // "
                          "lr_dc_step), so the first decay comes at epoch lr_dc_step, as in the notebook")
