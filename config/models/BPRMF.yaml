@@ -1,0 +1,14 @@
+# BPR-MF settings (models/bprmf.py), comparison model (collaborative filtering). They override config/config.yaml for
+# BPRMF only; the other training settings (epochs, patience, ...) are the shared values there.
+# Chosen on the validation set with the same candidates and rules as SRGNN's settings:
+# - lr_dc, lr_dc_step (a fixed lr): the learning-rate search (MODEL=BPRMF bash lr_sweep.sh, tables/lr_sweep_BPRMF.csv).
+# - batch_size, lr, hidden_size, l2: the hyperparameter search started from there (MODEL=BPRMF bash hp_sweep.sh,
+#   tables/hp_sweep_BPRMF.csv): the highest mean validation Recall@20 over seeds 0-19 (62.66) among the top 5 of
+#   seeds 0-9. Before it: batch_size 16, lr 0.003, hidden_size 80, l2 1e-5.
+hyperparameter:
+  batch_size: 64
+  lr: 0.02                # fixed (lr_dc 1)
+  lr_dc: 1.0
+  lr_dc_step: 3
+  l2: 1.0e-4
+  hidden_size: 100

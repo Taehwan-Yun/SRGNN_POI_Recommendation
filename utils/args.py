@@ -2,7 +2,7 @@
 except the learning-rate schedule (--lr, --lr_dc, --lr_dc_step), which was tuned on the validation set (README, lr_sweep.sh);
 run.py fills the options not given on the command line from config/config.yaml (the same values) and
 config/models/<model>.yaml (utils/setup.py). Each model's own settings are in its yaml file: SRGNN's tuned batch size,
-learning rate and L2 (config/models/SRGNN.yaml, hp_sweep.sh) and the comparison models' (GRU4Rec.yaml, ItemKNN.yaml), so
+learning rate and L2 (config/models/SRGNN.yaml, hp_sweep.sh) and the comparison models' (GRU4Rec.yaml, ItemKNN.yaml, BPRMF.yaml), so
 --config none gives the code defaults below, for SRGNN the settings before that tuning."""
 import argparse
 
@@ -14,8 +14,8 @@ def build_parser():
                     help="settings file (relative to the repo root; none = the code defaults only). Options not given on "
                          "the command line come from its Experiment section, the model sizes from "
                          "<its folder>/models/<model>.yaml")
-    ap.add_argument("--model", default="SRGNN", choices=["SRGNN", "GRU4Rec", "ItemKNN"],
-                    help="model (models/__init__.py): SRGNN, or the comparison models GRU4Rec and ItemKNN")
+    ap.add_argument("--model", default="SRGNN", choices=["SRGNN", "GRU4Rec", "ItemKNN", "BPRMF"],
+                    help="model (models/__init__.py): SRGNN, or the comparison models GRU4Rec, ItemKNN and BPRMF")
     # data
     ap.add_argument("--data_dir", default="data", help="folder of train.pkl / test.pkl (relative to the repo root)")
     ap.add_argument("--valid_portion", type=float, default=0.1,
@@ -50,7 +50,7 @@ def build_parser():
                          "set (ties keep the earlier epoch), or with --valid_portion 0 on the test set (the last epoch "
                          "with its best value)")
     # SR-GNN (sizes usually from config/models/SRGNN.yaml; hidden_size is also GRU4Rec's)
-    ap.add_argument("--hidden_size", type=int, default=80, help="embedding and hidden state size (SRGNN, GRU4Rec)")
+    ap.add_argument("--hidden_size", type=int, default=80, help="embedding and hidden state size (SRGNN, GRU4Rec, BPRMF)")
     ap.add_argument("--step", type=int, default=1, help="rounds of GNN message passing")
     ap.add_argument("--nonhybrid", action="store_true", default=True,
                     help="session embedding from the attention readout only (the default; --hybrid turns it off)")

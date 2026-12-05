@@ -35,15 +35,15 @@ SRGNN_POI_Recommendation/
 ├── README.md
 ├── requirements.txt
 ├── run.py                  실행 진입점(한 번의 학습·평가)
-├── experiments.sh          README 성능 비교표·결과표(60런)를 다시 만드는 스크립트
-├── lr_sweep.sh             학습률을 고른 첫 탐색(960런)을 다시 돌리는 스크립트(MODEL=GRU4Rec이면 GRU4Rec)
-├── hp_sweep.sh             SRGNN의 배치 크기·L2·hidden 크기 등과 학습률을 함께 고른 탐색(약 1,100런)을 다시 돌리는 스크립트
-├── config/                 config.yaml(학습 설정), models/<모델>.yaml(모델별 설정: SRGNN, GRU4Rec, ItemKNN)
+├── experiments.sh          README 성능 비교표·결과표(70런)를 다시 만드는 스크립트
+├── lr_sweep.sh             학습률을 고른 첫 탐색(960런)을 다시 돌리는 스크립트(MODEL=GRU4Rec 등이면 그 비교 모델)
+├── hp_sweep.sh             SRGNN의 배치 크기·L2·hidden 크기 등과 학습률을 함께 고른 탐색(약 1,100런)을 다시 돌리는 스크립트(MODEL 변수 같음)
+├── config/                 config.yaml(학습 설정), models/<모델>.yaml(모델별 설정: SRGNN, GRU4Rec, ItemKNN, BPRMF)
 ├── data/                   dataset.py(데이터 읽기·검증 분할·세션 그래프), train.pkl, test.pkl, all_train_seq.pkl
-├── models/                 srgnn.py(SR-GNN 모델), 비교 모델 gru4rec.py(GRU4Rec), itemknn.py(Item-KNN)
+├── models/                 srgnn.py(SR-GNN 모델), 비교 모델 gru4rec.py(GRU4Rec), itemknn.py(Item-KNN), bprmf.py(BPR-MF)
 ├── exp/                    exp_recommendation.py(학습·검증·시험 루프)
 ├── utils/                  인자 정의(args.py), 설정 읽기(setup.py), 지표(metrics.py), 결과 파일·seed 요약(results.py)
-├── tables/                 lr_sweep.py·hp_sweep.py(탐색 결과표 만들기), lr_sweep.csv·hp_sweep.csv(그 결과), lr_sweep_GRU4Rec.csv(GRU4Rec)
+├── tables/                 lr_sweep.py·hp_sweep.py(탐색 결과표 만들기), lr_sweep.csv·hp_sweep.csv(그 결과), *_<비교 모델>.csv(비교 모델)
 └── results/                실행 결과(git에 올리지 않음)
 ```
 
@@ -58,7 +58,7 @@ python -B run.py [인자 ...]
 - 모든 인자와 설명: `python -B run.py --help`, 자주 쓰는 인자는 아래 [인자 설명](#인자-설명)에 있습니다.
 - 값의 우선순위는 **명령줄 인자 > 모델 설정(`config/models/<모델>.yaml`) > 기본 설정(`config/config.yaml`) > 코드 기본값(`utils/args.py`)** 순입니다. `config/config.yaml`에는 모든 모델이 함께 쓰는 코드 기본값(원래 노트북의 batch 16, hidden 80, epoch 30, L2 1e-5, patience 10에 학습률만 0.007에서 시작해 epoch 3, 6, 9, …마다 0.5배로 바꾼 값)이 들어 있고, 모델별 설정 파일이 그 모델에만 값을 덮어씁니다.
   - **SR-GNN**(`config/models/SRGNN.yaml`): 검증 셋으로 고른 **batch 64, lr 0.015(epoch 3, 6, 9, …마다 0.5배), L2 0.01, hidden 80**, GNN step 1, nonhybrid([하이퍼파라미터 설정](#하이퍼파라미터-설정) 참고).
-  - 비교 모델: `config/models/GRU4Rec.yaml`(학습률 포함), `config/models/ItemKNN.yaml`.
+  - 비교 모델: `config/models/GRU4Rec.yaml`, `config/models/BPRMF.yaml`(학습률 등 포함), `config/models/ItemKNN.yaml`.
   - `--config none`이면 설정 파일을 읽지 않고 코드 기본값만 씁니다(SR-GNN은 이번 튜닝 전 설정). 모든 실행에 쓸 값은 설정 파일에서 바꿉니다.
 - 결과는 `<output_dir>/<exp_name>/<model>/run_<seed>/`에 생깁니다.
   - `config.json`: 쓰인 모든 인자와 데이터 크기
@@ -75,9 +75,9 @@ python -B run.py [인자 ...]
 python -B run.py
 # → results/basic/SRGNN/run_0/
 
-# 2) README 성능 비교표·결과표 다시 만들기(seed 0–9 × SRGNN 설정 4개와 비교 모델 2개, CPU에서 8분 안팎)
+# 2) README 성능 비교표·결과표 다시 만들기(seed 0–9 × SRGNN 설정 4개와 비교 모델 3개, CPU에서 10분 안팎)
 bash experiments.sh
-# → results/main/valid/summary.csv(SRGNN, GRU4Rec, ItemKNN), results/main/lr_only/summary.csv,
+# → results/main/valid/summary.csv(SRGNN, GRU4Rec, ItemKNN, BPRMF), results/main/lr_only/summary.csv,
 #   results/main/notebook/summary.csv, results/main/notebook_protocol/summary.csv
 #   중간에 멈췄으면 같은 명령으로 이어서 돌립니다. 끝난 런은 'metrics.json exists' 메시지만 내고 건너뜁니다.
 #   처음부터 다시: OUT=results/main2 bash experiments.sh, seed 일부만: SEEDS="0 1 2" bash experiments.sh
@@ -94,23 +94,24 @@ python -B run.py --epochs 2 --max_batches 5 --output_dir /tmp/srgnn_smoke
 # 6) 학습률을 고른 첫 탐색 다시 돌리기(96개 설정 × seed 10개, CPU 4코어에서 1시간 15분 안팎)
 bash lr_sweep.sh
 # → results/lr_sweep/<설정>/summary.csv, tables/lr_sweep.csv(설정별 표, 검증 Recall@20 평균 순)
-#   GRU4Rec의 학습률 탐색: MODEL=GRU4Rec bash lr_sweep.sh → tables/lr_sweep_GRU4Rec.csv
+#   비교 모델의 학습률 탐색: MODEL=GRU4Rec bash lr_sweep.sh → tables/lr_sweep_GRU4Rec.csv (BPRMF도 같음)
 
 # 7) SR-GNN 설정(배치 크기, L2, hidden 크기 등과 학습률)을 고른 탐색 다시 돌리기(약 1,100런, CPU 4코어에서 1시간 30분 안팎)
 bash hp_sweep.sh
 # → results/hp_sweep/<설정>/summary.csv, tables/hp_sweep.csv(설정별 표), 확인용 results/hp_sweep_holdout/
-#   비교 모델에도 같은 후보·규칙으로: MODEL=GRU4Rec bash hp_sweep.sh → tables/hp_sweep_GRU4Rec.csv
+#   비교 모델에도 같은 후보·규칙으로: MODEL=GRU4Rec bash hp_sweep.sh → tables/hp_sweep_GRU4Rec.csv (BPRMF도 같음)
 
-# 8) 비교 모델(설정은 config/models/GRU4Rec.yaml, ItemKNN.yaml)
+# 8) 비교 모델(설정은 config/models/<모델>.yaml)
 python -B run.py --model GRU4Rec
 python -B run.py --model ItemKNN
+python -B run.py --model BPRMF
 ```
 
 ### 인자 설명
 
 | 인자 | 설명 | 기본값 |
 |---|---|---|
-| `--model` | 모델: `SRGNN`, 비교 모델 `GRU4Rec`, `ItemKNN` | SRGNN |
+| `--model` | 모델: `SRGNN`, 비교 모델 `GRU4Rec`, `ItemKNN`, `BPRMF` | SRGNN |
 | `--valid_portion` | 검증용으로 떼는 학습 세션 비율(0과 1 사이). `0`이면 노트북 방식 | 0.1 |
 | `--select_metric` | epoch를 고르는 지표(`recall`, `mrr`, `ndcg`, 가장 큰 `--topk`에서) | recall |
 | `--seed` | 초기 가중치·배치 순서·검증 분할의 seed | 0 |
@@ -129,23 +130,23 @@ python -B run.py --model ItemKNN
 
 ## 성능 비교
 
-세 모델을 같은 평가 방식(학습 세션의 10%로 epoch를 고르고 시험 셋 514개로 한 번 평가, [평가 방식과 결과](#평가-방식과-결과))으로 seed 0–9씩 돌린 시험 셋 결과의 평균 ± 표준편차(%)입니다(`bash experiments.sh`의 `results/main/valid/summary.csv`). 굵은 글씨가 가장 높은 값입니다.
+네 모델을 같은 평가 방식(학습 세션의 10%로 epoch를 고르고 시험 셋 514개로 한 번 평가, [평가 방식과 결과](#평가-방식과-결과))으로 seed 0–9씩 돌린 시험 셋 결과의 평균 ± 표준편차(%)입니다(`bash experiments.sh`의 `results/main/valid/summary.csv`). 굵은 글씨가 가장 높은 값입니다.
 
-| 지표 | SR-GNN | GRU4Rec | Item-KNN |
-|---|---|---|---|
-| Recall@5 | **41.09 ± 1.14** | 35.56 ± 1.14 | 37.14 ± 0.68 |
-| Recall@10 | **54.53 ± 1.25** | 48.91 ± 0.67 | 45.45 ± 0.76 |
-| Recall@20 | **68.11 ± 1.27** | 61.25 ± 1.33 | 51.36 ± 0.48 |
-| MRR@5 | **23.79 ± 0.81** | 22.40 ± 0.83 | 23.07 ± 0.70 |
-| MRR@10 | **25.57 ± 0.80** | 24.17 ± 0.74 | 24.18 ± 0.68 |
-| MRR@20 | **26.52 ± 0.78** | 25.04 ± 0.76 | 24.59 ± 0.67 |
-| NDCG@5 | **28.08 ± 0.82** | 25.66 ± 0.86 | 26.57 ± 0.64 |
-| NDCG@10 | **32.42 ± 0.80** | 29.97 ± 0.62 | 29.27 ± 0.62 |
-| NDCG@20 | **35.85 ± 0.74** | 33.10 ± 0.72 | 30.76 ± 0.57 |
+| 지표 | SR-GNN | GRU4Rec | Item-KNN | BPR-MF |
+|---|---|---|---|---|
+| Recall@5 | **41.09 ± 1.14** | 35.18 ± 1.56 | 37.14 ± 0.68 | 39.12 ± 1.55 |
+| Recall@10 | **54.53 ± 1.25** | 47.80 ± 1.84 | 45.45 ± 0.76 | 53.58 ± 0.57 |
+| Recall@20 | **68.11 ± 1.27** | 60.60 ± 1.83 | 51.36 ± 0.48 | 66.28 ± 0.92 |
+| MRR@5 | **23.79 ± 0.81** | 21.22 ± 1.04 | 23.07 ± 0.70 | 23.25 ± 0.95 |
+| MRR@10 | **25.57 ± 0.80** | 22.90 ± 1.03 | 24.18 ± 0.68 | 25.17 ± 0.86 |
+| MRR@20 | **26.52 ± 0.78** | 23.78 ± 0.95 | 24.59 ± 0.67 | 26.09 ± 0.87 |
+| NDCG@5 | **28.08 ± 0.82** | 24.68 ± 1.08 | 26.57 ± 0.64 | 27.17 ± 1.00 |
+| NDCG@10 | **32.42 ± 0.80** | 28.76 ± 1.10 | 29.27 ± 0.62 | 31.84 ± 0.72 |
+| NDCG@20 | **35.85 ± 0.74** | 31.98 ± 0.85 | 30.76 ± 0.57 | 35.10 ± 0.73 |
 
-- 비교 모델: **GRU4Rec**(`models/gru4rec.py`)은 방문 순서를 GRU로 읽는 RNN 모델이고, **Item-KNN**(`models/itemknn.py`)은 학습 없이 마지막으로 방문한 POI와 같은 방문 기록에 자주 함께 나온 POI를 추천합니다. GRU4Rec의 학습률은 SR-GNN과 같은 후보 96개에서 같은 기준(검증 Recall@20)으로 골랐습니다(`tables/lr_sweep_GRU4Rec.csv`).
-- SR-GNN이 9개 지표 모두에서 가장 높습니다. 다만 SR-GNN은 배치 크기·L2·hidden 크기까지 검증 셋으로 다시 골랐고([하이퍼파라미터 설정](#하이퍼파라미터-설정)), 비교 모델에는 아직 이 탐색을 돌리지 않았습니다(GRU4Rec은 학습률만 같은 방법으로 골랐음). 비교 모델에도 같은 후보와 규칙으로 돌리려면 `MODEL=GRU4Rec bash hp_sweep.sh`를 씁니다.
-- 하이퍼파라미터를 다시 고르기 전 SR-GNN(학습률만 튜닝)은 Recall@20 63.33 ± 8.98로, seed 9 한 개가 38.33으로 낮아 표준편차가 컸습니다. 지금 설정에서는 seed 0–9가 모두 65.95 이상입니다([결과표](#결과표)).
+- 비교 모델: **GRU4Rec**(`models/gru4rec.py`)은 방문 순서를 GRU로 읽는 RNN 모델, **Item-KNN**(`models/itemknn.py`)은 학습 없이 마지막으로 방문한 POI와 같은 방문 기록에 자주 함께 나온 POI를 추천하는 이웃 기반 협업 필터링, **BPR-MF**(`models/bprmf.py`)는 행렬 분해 협업 필터링입니다. 세션에 사용자 ID가 없으므로 BPR-MF는 세션에서 방문한 POI 벡터의 평균을 사용자 벡터로 씁니다(방문 순서는 쓰지 않음).
+- 학습하는 모델(SR-GNN, GRU4Rec, BPR-MF)은 모두 같은 후보와 규칙(검증 Recall@20)으로 학습률(`lr_sweep.sh`)과 배치 크기·L2·hidden 크기(`hp_sweep.sh`)를 골랐습니다(`MODEL=<모델>`, 표는 `tables/*_<모델>.csv`). Item-KNN의 축소 항 λ도 검증 셋으로 골랐습니다.
+- SR-GNN이 9개 지표 모두에서 가장 높고, 순서를 쓰지 않는 BPR-MF가 근소한 차이로 뒤따릅니다(Recall@20 1.8점 차이).
 
 ## 평가 방식과 결과
 
@@ -243,4 +244,5 @@ SR-GNN의 기본값은 **batch 64, lr 0.015(epoch 3, 6, 9, …마다 0.5배), L2
 
 - Wu, Shu, et al. "Session-based recommendation with graph neural networks." Proceedings of the AAAI Conference on Artificial Intelligence. Vol. 33. No. 01. 2019.
 - Hidasi, Balázs, et al. "Session-based recommendations with recurrent neural networks." ICLR 2016. (GRU4Rec, Item-KNN)
+- Rendle, Steffen, et al. "BPR: Bayesian personalized ranking from implicit feedback." UAI 2009. (BPR-MF)
 - 원 코드: [CRIPAC-DIG/SR-GNN pytorch_code](https://github.com/CRIPAC-DIG/SR-GNN/tree/e21cfa431f74c25ae6e4ae9261deefe11d1cb488/pytorch_code)

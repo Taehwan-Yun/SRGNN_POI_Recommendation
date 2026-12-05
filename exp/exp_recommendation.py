@@ -9,9 +9,9 @@ Evaluation protocol (--valid_portion):
        (the largest K) in total, as the notebook did. The test set then also picks the epoch, so the numbers are optimistic in principle; use it only to
        compare with the notebook, which set no seed (its saved numbers are one unseeded run).
 
-Models (models/__init__.py): SRGNN and GRU4Rec are trained by the loop below. ItemKNN has no weights to train: it is built
-from the training split (the same sessions the other models train on), scored once on the validation set (reported only)
-and once on the test set; its epoch is 0.
+Models (models/__init__.py): SRGNN, GRU4Rec and BPRMF are trained by the loop below (cross-entropy over all items; BPRMF
+with its BPR loss). ItemKNN has no weights to train: it is built from the training split (the same sessions the other
+models train on), scored once on the validation set (reported only) and once on the test set; its epoch is 0.
 
 Metrics (utils/metrics.py): Recall@K, MRR@K and NDCG@K for every K of --topk; --select_metric is taken at the largest K.
 
@@ -68,7 +68,8 @@ def train_epoch(model, data, optimizer, args, rng, device):
     for j, idx in enumerate(batches):
         optimizer.zero_grad()
         scores, targets = _scores(model, data, idx, args, device)
-        loss = loss_fn(scores, targets - 1)                          # item id t is score column t - 1
+        # item id t is score column t - 1; a model with its own loss (BPRMF: BPR) uses it instead of cross-entropy
+        loss = model.loss(scores, targets - 1) if hasattr(model, "loss") else loss_fn(scores, targets - 1)
         loss.backward()
         optimizer.step()
         total += loss.item()
