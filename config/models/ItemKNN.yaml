@@ -1,0 +1,6 @@
+# Item-KNN settings (models/itemknn.py), comparison model without training. knn_lambda was chosen on the validation set
+# (mean validation Recall@20 of seeds 0-9) among 0, 5, 20, 50, 100: 50 and 100 tie (66.14), so the smaller one; 20 to 100
+# differ by 0.06 or less. knn_alpha 0.5 = cosine similarity.
+hyperparameter:
+  knn_lambda: 50.0
+  knn_alpha: 0.5

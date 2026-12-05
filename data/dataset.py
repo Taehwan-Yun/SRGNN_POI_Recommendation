@@ -1,4 +1,4 @@
-"""Session data of SR-GNN: loading, the validation split, and the per-batch session graphs.
+"""Session data: loading, the validation split, and the per-batch model inputs (with the session graphs of SR-GNN).
 
 Files (data/README.md): train.pkl and test.pkl hold a pickled tuple (sessions, targets), where sessions is a list of
 item-id lists (the visited POIs so far, ids from 1) and targets the next item id of each session. all_train_seq.pkl holds
@@ -47,7 +47,8 @@ class SessionData:
     """Sessions padded to a common length, served in batches of session graphs.
 
     batches(batch_size, rng) gives index arrays (in order, or shuffled with rng when one is given); batch(idx) builds the
-    model inputs of those sessions (models/srgnn.py docstring), all as tensors on `device`.
+    model inputs of those sessions, all as tensors on `device`: seq (the padded item ids), mask and targets, and with
+    graph=True the session graphs of SR-GNN, items, A and alias (models/srgnn.py docstring).
     """
 
     def __init__(self, split):
@@ -65,8 +66,13 @@ class SessionData:
         order = rng.permutation(len(self)) if rng is not None else np.arange(len(self))
         return [order[i:i + batch_size] for i in range(0, len(self), batch_size)]
 
-    def batch(self, idx, device="cpu"):
+    def batch(self, idx, device="cpu", graph=True):
         inputs, mask, targets = self.inputs[idx], self.mask[idx], self.targets[idx]
+        as_tensor = lambda x, dtype: torch.as_tensor(np.asarray(x), dtype=dtype, device=device)   # noqa: E731
+        out = dict(seq=as_tensor(inputs, torch.long), mask=as_tensor(mask, torch.long),
+                   targets=as_tensor(targets, torch.long))
+        if not graph:
+            return out
         n_unique = max(len(np.unique(u)) for u in inputs)
         items, A, alias = [], [], []
         for u_input in inputs:
@@ -83,7 +89,5 @@ class SessionData:
             sum_out[sum_out == 0] = 1
             A.append(np.concatenate([u_A / sum_in, u_A.T / sum_out]).T)
             alias.append(np.searchsorted(node, u_input))
-        as_tensor = lambda x, dtype: torch.as_tensor(np.asarray(x), dtype=dtype, device=device)   # noqa: E731
-        return dict(items=as_tensor(items, torch.long), A=as_tensor(A, torch.float32),
-                    alias=as_tensor(alias, torch.long), mask=as_tensor(mask, torch.long),
-                    targets=as_tensor(targets, torch.long))
+        return dict(out, items=as_tensor(items, torch.long), A=as_tensor(A, torch.float32),
+                    alias=as_tensor(alias, torch.long))
